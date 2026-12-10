@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes ventes</title>
+<meta name="description" content="Tableau de bord de ventes simulées avec notifications de commandes, pour se motiver.">
+<meta name="theme-color" content="#00a862">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ventes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un vrai back-office marchand, calme et précis, où seuls les chiffres crient.
+   IDEA: l'écran d'accueil d'une console de boutique en ligne un jour de rush.
+   PICTURE: la bande verte du CA du jour avec sa courbe qui grimpe heure par heure.
+   COLOUR/TYPE: blanc, encre #0b0b10, vert signal #00a862 ; Space Grotesk pour les montants, Inter pour le reste.
+   LAYOUT: une colonne mobile, barre d'onglets en bas, 3 vues (accueil, commandes, réglages). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef6f1);--mute:light-dark(#5d6470,#93a69b);--line:light-dark(#e7eae8,#183126);--card:light-dark(#f6f8f7,#0d1f16);--g:#00a862;--gd:light-dark(#008a50,#2fd08a);--mist:light-dark(#eafaf2,#0f2a1d);--warn:#e0791b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.num,h1,h2{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:640px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 10px;background:var(--g);color:#fff}
+header b{font:600 18px "Space Grotesk",Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;opacity:.95}
+.live i{width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.hero{background:var(--g);color:#fff;padding:6px 18px 0}
+.hero small{font-size:14px;opacity:.9}
+.big{font-size:clamp(40px,12vw,60px);line-height:1.05;font-weight:600;letter-spacing:-.02em;margin:2px 0 4px;white-space:nowrap}
+.delta{font-size:14px;opacity:.95}
+.fig{position:relative;height:150px;margin:10px -18px 0}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.kpis div{padding:14px 16px;border-right:1px solid var(--line)}.kpis div:last-child{border:0}
+.kpis span{display:block;font-size:13px;color:var(--mute)}
+.kpis b{font:600 clamp(17px,5vw,22px) "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+section{padding:18px}
+h2{font-size:20px;margin:0 0 10px;font-weight:600}
+.goal{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:8px}
+.goal .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 6px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--g);border-radius:6px;transition:width .8s}
+.bar i.real{background:var(--ink);height:4px;top:auto;bottom:0}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.feed li.new{animation:flash 1.6s}
+@keyframes flash{0%{background:var(--mist)}100%{background:transparent}}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--mist);color:var(--gd)}
+.ic svg{width:20px;height:20px}
+.ic.pay{background:light-dark(#eef1ff,#141a33);color:light-dark(#3651d4,#8ea0ff)}
+.ic.ms{background:light-dark(#fff4e6,#2a1d0b);color:var(--warn)}
+.t1{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{font:600 16px "Space Grotesk",Inter,sans-serif;white-space:nowrap;text-align:right}
+.amt small{display:block;font:400 12px Inter,sans-serif;color:var(--mute)}
+.day{font-size:13px;color:var(--mute);padding:16px 0 4px;font-weight:600;display:flex;justify-content:space-between}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font:500 14px Inter,sans-serif;min-height:40px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.empty{color:var(--mute);padding:24px 0;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:500;min-height:56px}
+nav a svg{width:22px;height:22px}
+nav a[aria-current=page]{color:var(--gd)}
+.view{display:none}.view.on{display:block}
+label.f{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+label.f small{font-weight:400;color:var(--mute)}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input[type=range]{padding:0;background:none;border:0;accent-color:var(--g)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--g);flex:none}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tog{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.cat{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
+.btn{font:600 15px Inter,sans-serif;border:0;border-radius:12px;padding:12px 16px;min-height:48px;background:var(--g);color:#fff;cursor:pointer;width:100%}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.x{width:44px;padding:0;background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.btns{display:grid;gap:10px;margin-top:12px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.box{background:var(--card);border-radius:14px;padding:14px 16px;margin-top:14px}
+.box h3{margin:0 0 4px;font-size:16px}
+code{font-size:14px;overflow-wrap:anywhere;background:var(--mist);padding:2px 6px;border-radius:6px}
+.banner{margin:12px 18px 0;padding:12px 14px;border-radius:12px;background:var(--mist);font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner button{flex:none;width:auto;min-height:40px;padding:8px 14px}
+.toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-140%);width:min(94vw,440px);background:light-dark(rgba(255,255,255,.97),rgba(20,32,26,.97));color:var(--ink);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:center;transition:transform .45s cubic-bezier(.2,.9,.3,1.2);z-index:20}
+.toast.on{transform:translate(-50%,0)}
+.toast img{width:38px;height:38px;border-radius:9px}
+.toast .t2{white-space:normal}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:30}
+.modal.on{display:flex}
+.modal>div{background:var(--bg);width:min(100%,520px);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><b id="shopName">Ma boutique</b><span class="live"><i></i><span id="liveTxt">En direct</span></span></header>
+
+<div id="v-accueil" class="view">
+  <div class="hero">
+    <small id="heroLbl">Chiffre d'affaires aujourd'hui</small>
+    <div class="big num" id="today">0,00 €</div>
+    <div class="delta" id="delta">&nbsp;</div>
+    <div class="fig" id="fig"><svg id="chart" aria-label="Courbe du chiffre d'affaires de la journée"></svg></div>
+  </div>
+  <div class="kpis">
+    <div><span>Ce mois</span><b id="kMonth">0 €</b></div>
+    <div><span>Commandes</span><b id="kCount">0</b></div>
+    <div><span>Panier moyen</span><b id="kAvg">0 €</b></div>
+  </div>
+  <div id="banners"></div>
+  <section>
+    <div class="goal" id="goalBox" hidden>
+      <div class="row"><span>Objectif du mois</span><span id="goalPct">0 %</span></div>
+      <div class="bar"><i id="goalBar" style="width:0"></i><i class="real" id="realBar" style="width:0"></i></div>
+      <div class="row"><span id="goalTxt"></span><span id="realTxt"></span></div>
+    </div>
+    <h2>Activité en direct</h2>
+    <ul class="feed" id="feed"></ul>
+  </section>
+</div>
+
+<div id="v-commandes" class="view">
+  <section>
+    <h2>Historique</h2>
+    <div class="chips" id="chips">
+      <button class="chip" data-f="all" aria-pressed="true">Tout</button>
+      <button class="chip" data-f="order" aria-pressed="false">Commandes</button>
+      <button class="chip" data-f="payout" aria-pressed="false">Virements</button>
+      <button class="chip" data-f="other" aria-pressed="false">Abonnés, avis, paliers</button>
+    </div>
+    <div id="hist"></div>
+  </section>
+</div>
+
+<div id="v-reglages" class="view">
+  <section>
+    <h2>Notifications</h2>
+    <div class="btns">
+      <button class="btn" id="bPerm">Activer les notifications</button>
+      <button class="btn ghost" id="bTest">Simuler une vente maintenant</button>
+    </div>
+    <p class="note" id="permNote"></p>
+
+    <div class="box">
+      <h3>Notifications écran verrouillé</h3>
+      <p class="note" style="margin-top:0">Une appli web ne peut pas se réveiller seule quand elle est fermée. Pour recevoir les ventes toute la journée, l'appli programme les prochaines 24 h de notifications sur le service gratuit ntfy, que tu installes une fois sur ton téléphone.</p>
+      <div class="tog"><input type="checkbox" id="cNtfy"><label for="cNtfy">Activer le mode écran verrouillé</label></div>
+      <div id="ntfyBox" hidden>
+        <p class="note">1. Installe l'appli <b>ntfy</b> (App Store ou Play Store).<br>2. Dans ntfy, appuie sur + et abonne-toi au sujet ci-dessous (serveur ntfy.sh par défaut).<br>3. Reviens ici et appuie sur « Programmer ». Rouvre l'appli au moins une fois par jour pour recharger.</p>
+        <p style="margin:10px 0"><code id="topic"></code></p>
+        <div class="two"><button class="btn ghost" id="bCopy">Copier le sujet</button><button class="btn ghost" id="bNewTopic">Nouveau sujet</button></div>
+        <div class="btns"><button class="btn" id="bSync">Programmer les prochaines 24 h</button><button class="btn ghost" id="bNtfyTest">Envoyer un test sur ntfy</button></div>
+        <p class="note" id="syncNote"></p>
+      </div>
+    </div>
+
+    <h2 style="margin-top:28px">Ta boutique</h2>
+    <label class="f" for="iShop">Nom de la boutique</label>
+    <input id="iShop" maxlength="40">
+    <label class="f" for="iInt">Fréquence des commandes <small id="intTxt"></small></label>
+    <input type="range" id="iInt" min="3" max="180" step="1">
+    <p class="note" id="estTxt"></p>
+    <div class="two">
+      <div><label class="f" for="iH1">Début de journée</label><select id="iH1"></select></div>
+      <div><label class="f" for="iH2">Fin de journée</label><select id="iH2"></select></div>
+    </div>
+    <div class="two">
+      <div><label class="f" for="iPmin">Prix mini (€)</label><input id="iPmin" type="number" inputmode="decimal" min="1"></div>
+      <div><label class="f" for="iPmax">Prix maxi (€)</label><input id="iPmax" type="number" inputmode="decimal" min="1"></div>
+    </div>
+
+    <h2 style="margin-top:28px">Mode objectif</h2>
+    <p class="note" style="margin-top:0">Fixe ton objectif de CA du mois : l'appli règle le rythme des ventes pour l'atteindre. Renseigne aussi ton CA réel pour voir l'écart à combler.</p>
+    <div class="two">
+      <div><label class="f" for="iGoal">Objectif mensuel (€)</label><input id="iGoal" type="number" inputmode="decimal" min="0" placeholder="0 = désactivé"></div>
+      <div><label class="f" for="iReal">Mon CA réel ce mois (€)</label><input id="iReal" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+    </div>
+
+    <h2 style="margin-top:28px">Catalogue</h2>
+    <div id="cat"></div>
+    <button class="btn ghost" id="bAdd">Ajouter un produit</button>
+
+    <h2 style="margin-top:28px">Événements</h2>
+    <div class="tog"><input type="checkbox" id="tSub"><label for="tSub">Nouveaux abonnés</label></div>
+    <div class="tog"><input type="checkbox" id="tRev"><label for="tRev">Avis clients 5 étoiles</label></div>
+    <div class="tog"><input type="checkbox" id="tPay"><label for="tPay">Virement quotidien des ventes de la veille</label></div>
+    <div class="tog"><input type="checkbox" id="tMs"><label for="tMs">Paliers de chiffre d'affaires</label></div>
+    <div class="tog"><input type="checkbox" id="tSnd"><label for="tSnd">Son « cha-ching » (appli ouverte)</label></div>
+
+    <div class="btns" style="margin-top:24px"><button class="btn ghost" id="bReset">Tout remettre à zéro</button></div>
+    <p class="note">Toutes les ventes sont simulées et restent sur ce téléphone.</p>
+  </section>
+</div>
+</div>
+
+<nav>
+  <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Accueil</a>
+  <a href="#commandes" data-v="commandes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Commandes</a>
+  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><img src="icon-192.png" alt=""><div><div class="t1" id="toastT"></div><div class="t2" id="toastB"></div></div></div>
+<div class="modal" id="modal"><div><h2 id="mT"></h2><p class="note" id="mB" style="font-size:15px"></p><div class="btns"><button class="btn" id="mOk">Confirmer</button><button class="btn ghost" id="mNo">Annuler</button></div></div></div>
+
+<script>
+{
+const KEY='mesventes.v1', DAY=864e5, MIN=6e4;
+const DEF_CAT=[['Montre Aurore',149],['Sac cabas Lin',89],['Sweat Origine',69],['Bougie Ambre',34],['Casque Studio',229],['Coffret Rituel',59],['Lunettes Solstice',119],['Baskets Arc',139],['Carnet Atlas',24],['Pack Premium',349]];
+const FN=['Léa','Hugo','Chloé','Lucas','Inès','Nathan','Camille','Louis','Manon','Jules','Sarah','Adam','Emma','Gabriel','Jade','Raphaël','Zoé','Arthur','Lina','Noah','Clara','Tom','Alice','Yanis','Mila','Ethan','Julie','Sami','Anaïs','Malik'];
+const LN='ABCDFGHJLMNPRSTV';
+const CITY=['Paris','Lyon','Marseille','Bordeaux','Lille','Nantes','Toulouse','Nice','Rennes','Strasbourg','Montpellier','Grenoble','Bruxelles','Genève','Annecy','Tours','Dijon','Reims','Angers','Rouen','Biarritz','Montréal','Luxembourg','Lausanne'];
+const REV=['Qualité top, livraison rapide','Exactement comme sur les photos','Deuxième commande, toujours parfait','Emballage soigné, je recommande','Service client au top','Super rapport qualité-prix','Coup de cœur, j\'en reprends un'];
+const MS_DAY=[1000,5000,10000,25000,50000], MS_MON=[5000,10000,25000,50000,100000,250000,500000];
+const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+const eur0=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const r2=x=>Math.round(x*100)/100;
+const dk=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const mk=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)};
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return +d};
+const addDays=(t,n)=>{const d=new Date(t);d.setDate(d.getDate()+n);return +d};
+
+let S;
+function fresh(){
+  return {cfg:{shop:'Atelier Nova',interval:30,h1:8,h2:23,pmin:20,pmax:400,goal:0,real:0,sound:true,sub:true,rev:true,pay:true,ms:true,
+    cat:DEF_CAT.map(([n,p])=>({n,p}))},ev:[],genTo:0,no:1001,subs:1240,ntfy:false,topic:null,sentTo:0,seen:Date.now(),fired:Date.now()};
+}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||!S.cfg){S=fresh();S.genTo=sod(new Date(new Date().getFullYear(),new Date().getMonth(),1));S.backfill=true}
+  const f=fresh();for(const k in f.cfg)if(S.cfg[k]===undefined)S.cfg[k]=f.cfg[k];
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- moteur de simulation ---------- */
+function win(t){const s=sod(t);const c=S.cfg;let a=s+c.h1*36e5,b=s+c.h2*36e5;if(c.h2<=c.h1){a=s;b=s+DAY}return[a,b]}
+function advance(t,ms){
+  for(let i=0;i<400;i++){let[a,b]=win(t);if(t<a)t=a;if(t>=b){t=win(addDays(sod(t),1))[0];continue}
+    if(t+ms<=b)return t+ms;ms-=b-t;t=win(addDays(sod(t),1))[0]}
+  return t;
+}
+function avgOrder(){const c=S.cfg;const ok=c.cat.filter(p=>p.p>=c.pmin&&p.p<=c.pmax);const l=ok.length?ok:[{p:(c.pmin+c.pmax)/2}];return l.reduce((s,p)=>s+p.p,0)/l.length*1.22}
+function activeMin(){const c=S.cfg;return(c.h2<=c.h1?24:c.h2-c.h1)*60}
+function meanGap(t,tot){ // minutes actives entre deux commandes
+  const c=S.cfg;if(!(c.goal>0))return c.interval;
+  const d=new Date(t),dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),left=dim-d.getDate()+1;
+  const rest=Math.max(c.goal*1.06-(tot.m[mk(t)]||0),c.goal*0.03);
+  const perDay=rest/left/avgOrder();
+  return Math.min(600,Math.max(2,activeMin()/Math.max(perDay,0.1)));
+}
+function makeOrder(t){
+  const c=S.cfg;let ok=c.cat.filter(p=>p.n&&p.p>=c.pmin&&p.p<=c.pmax);
+  let items=[],r=Math.random(),n=r<.78?1:r<.94?2:3,amt=0;
+  for(let i=0;i<n;i++){let p=ok.length?pick(ok):{n:'Article',p:r2(c.pmin+Math.random()*(c.pmax-c.pmin))};
+    let ex=items.find(x=>x.n===p.n);if(ex)ex.q++;else items.push({n:p.n,q:1});amt+=p.p;if(amt>=c.pmax)break}
+  amt=Math.min(Math.max(amt,c.pmin),Math.max(c.pmax,c.pmin));
+  const who=pick(FN)+' '+pick(LN)+'.',city=pick(CITY),no=S.no++;
+  const desc=items.map(x=>x.n+(x.q>1?' ×'+x.q:'')).join(', ');
+  return{t,k:'order',a:r2(amt),no,ti:'Nouvelle commande ! '+eur.format(amt),bo:'#'+no+' · '+who+' ('+city+') · '+desc};
+}
+function totals(){const d={},m={},n={};for(const e of S.ev)if(e.k==='order'){d[dk(e.t)]=(d[dk(e.t)]||0)+e.a;n[dk(e.t)]=(n[dk(e.t)]||0)+1;m[mk(e.t)]=(m[mk(e.t)]||0)+e.a}return{d,m,n}}
+function gen(to){
+  const c=S.cfg,tot=totals(),out=[];let t=S.genTo,guard=0;
+  while(guard++<20000){
+    const prev=t;t=advance(t,-Math.log(1-Math.random())*meanGap(t,tot)*MIN);
+    // virement du matin pour chaque jour franchi
+    S.paid=S.paid||{};
+    for(let day=sod(prev);day<=sod(Math.min(t,to));day=addDays(day,1)){
+      const y=dk(addDays(day,-1)),v=tot.d[y]||0;
+      if(c.pay&&v>0&&!S.paid[dk(day)]){const pt=win(day)[0]+(20+Math.random()*70)*MIN;if(pt<=to){S.paid[dk(day)]=1;const amt=r2(v*0.971-0.25*(tot.n[y]||0));
+        out.push({t:pt,k:'payout',a:amt,ti:'Virement en route : '+eur.format(amt),bo:'Ventes du '+new Date(addDays(day,-1)).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' versées sur ton compte bancaire.'})}}
+    }
+    if(t>to)break;
+    const r=Math.random();
+    if(r<.08&&c.sub){S.subs+=1+Math.floor(Math.random()*3);out.push({t,k:'sub',ti:'Nouvel abonné',bo:pick(FN)+' '+pick(LN)+'. rejoint '+c.shop+' · '+S.subs.toLocaleString('fr-FR')+' abonnés'});continue}
+    if(r<.13&&c.rev){out.push({t,k:'review',ti:'Nouvel avis ★★★★★',bo:'« '+pick(REV)+' » · '+pick(FN)+' '+pick(LN)+'.'});continue}
+    const o=makeOrder(t);out.push(o);
+    const D=dk(t),M=mk(t),bd=tot.d[D]||0,bm=tot.m[M]||0;
+    tot.d[D]=bd+o.a;tot.n[D]=(tot.n[D]||0)+1;tot.m[M]=bm+o.a;
+    if(c.ms){
+      for(const s of MS_DAY)if(bd<s&&tot.d[D]>=s)out.push({t:t+4000,k:'ms',ti:'Palier franchi : '+eur0.format(s)+' aujourd\'hui',bo:c.shop+' vient de dépasser '+eur0.format(s)+' de ventes sur la journée.'});
+      for(const s of MS_MON)if(bm<s&&tot.m[M]>=s)out.push({t:t+6000,k:'ms',ti:'Cap des '+eur0.format(s)+' ce mois-ci',bo:'Nouveau record mensuel pour '+c.shop+'.'});
+      if(c.goal>0&&bm<c.goal&&tot.m[M]>=c.goal)out.push({t:t+8000,k:'ms',ti:'Objectif du mois atteint : '+eur0.format(c.goal),bo:'Tu as atteint ton objectif. Prochaine étape : le rendre réel.'});
+    }
+  }
+  S.ev.push(...out);S.ev.sort((a,b)=>a.t-b.t);S.genTo=to;
+  const cut=addDays(sod(Date.now()),-62);if(S.ev.length&&S.ev[0].t<cut)S.ev=S.ev.filter(e=>e.t>=cut);
+}
+function ensure(){const to=Date.now()+DAY*1.2;if(S.genTo<to)gen(to)}
+function regenFuture(){ // après un changement de réglage : on reconstruit tout le mois pour rester cohérent
+  const now=Date.now(),d=new Date(now),ms=+new Date(d.getFullYear(),d.getMonth(),1);
+  const sent=S.ntfy?S.ev.filter(e=>e.t>now&&e.t<=S.sentTo):[];
+  S.ev=S.ev.filter(e=>e.t<ms);const lastNo=S.ev.filter(e=>e.no).pop();S.no=lastNo?lastNo.no+1:1001;
+  for(const k in (S.paid||{}))delete S.paid[k];S.genTo=ms;
+  const lim=S.ntfy?S.sentTo:0;gen(Math.max(lim,now));
+  if(sent.length){S.ev=S.ev.filter(e=>!(e.t>now&&e.t<=lim)).concat(sent).sort((a,b)=>a.t-b.t)}
+  ensure();S.fired=now;shown={today:0,month:0};save();render();arm();est();
+}
+
+/* ---------- son ---------- */
+let AC=null;
+function unlock(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function chaching(){
+  if(!S.cfg.sound||!AC)return;const t0=AC.currentTime+.02,out=AC.createGain();out.gain.value=.55;out.connect(AC.destination);
+  // tiroir-caisse : bruit court
+  const len=AC.sampleRate*.12,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const ns=AC.createBufferSource(),bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3200;bp.Q.value=.8;ns.buffer=buf;ns.connect(bp).connect(out);ns.start(t0);
+  // deux cloches
+  [[t0+.08,1975],[t0+.2,2637]].forEach(([st,f])=>{[1,2.76,5.4].forEach((h,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f*h;
+    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.32/(i+1),st+.005);g.gain.exponentialRampToValueAtTime(.0005,st+(i?0.35:0.9));o.connect(g).connect(out);o.start(st);o.stop(st+1)})});
+}
+
+/* ---------- notifications ---------- */
+let reg=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>reg=r).catch(()=>{});
+const canNotify=()=>'Notification' in window&&Notification.permission==='granted';
+async function sysNotify(e){
+  if(!canNotify())return;const o={body:e.bo,icon:'icon-192.png',badge:'icon-192.png',tag:'ev'+e.t,renotify:true};
+  try{const r=reg||await navigator.serviceWorker.ready;await r.showNotification(e.ti,o)}catch(x){try{new Notification(e.ti,o)}catch(y){}}
+}
+let toastT=null;
+function toast(e){$('toastT').textContent=e.ti;$('toastB').textContent=e.bo;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),4200)}
+let timer=null;
+function arm(){clearTimeout(timer);const now=Date.now(),nx=S.ev.find(e=>e.t>S.fired);
+  if(!nx)return;timer=setTimeout(tick,Math.min(Math.max(nx.t-now,200),2**31-1))}
+function tick(){
+  const now=Date.now(),due=S.ev.filter(e=>e.t>S.fired&&e.t<=now);S.fired=now;
+  const fresh=due.filter(e=>now-e.t<90000);
+  if(fresh.length){const e=fresh[fresh.length-1];
+    if(document.visibilityState==='visible')toast(e);
+    if(e.k==='order'||e.k==='payout'||e.k==='ms')chaching();
+    const pushed=S.ntfy&&e.t<=S.sentTo;if(!pushed)sysNotify(e);}
+  ensure();S.seen=now;save();render(fresh);arm();
+}
+
+/* ---------- ntfy (écran verrouillé) ---------- */
+function newTopic(){const a=new Uint8Array(9);crypto.getRandomValues(a);return'ventes-'+Array.from(a,b=>b.toString(36).padStart(2,'0')).join('').slice(0,16)}
+const TAG={order:['moneybag'],payout:['bank'],sub:['bust_in_silhouette'],review:['star'],ms:['trophy']};
+let syncing=false;
+async function post(body){return fetch('https://ntfy.sh/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+async function sync(){
+  if(syncing||!S.ntfy||!S.topic)return;syncing=true;ensure();
+  const now=Date.now(),horizon=now+DAY,base=location.href.split('#')[0],icon=new URL('icon-192.png',base).href;
+  const q=S.ev.filter(e=>e.t>Math.max(S.sentTo,now+15000)&&e.t<=horizon);
+  let done=0,wait=0;
+  for(const e of q){
+    $('syncNote').textContent='Programmation… '+done+' / '+q.length;
+    let ok=false;
+    for(let tries=0;tries<12&&!ok;tries++){
+      try{const r=await post({topic:S.topic,title:e.ti,message:e.bo,tags:TAG[e.k],priority:e.k==='order'?4:3,click:base,icon,delay:String(Math.floor(e.t/1000))});
+        if(r.ok)ok=true;else if(r.status===429){wait++;$('syncNote').textContent='Limite du service atteinte, pause… '+done+' / '+q.length;await new Promise(z=>setTimeout(z,6000))}else break;
+      }catch(x){break}
+    }
+    if(!ok){$('syncNote').textContent='Programmation interrompue à '+done+' / '+q.length+'. Réessaie plus tard (réseau ou limite journalière de ntfy).';syncing=false;save();return}
+    S.sentTo=e.t;done++;save();await new Promise(z=>setTimeout(z,150));
+  }
+  S.lastSync=Date.now();save();syncing=false;
+  $('syncNote').textContent=(q.length?q.length+' notifications programmées':'Déjà à jour')+' jusqu\'à '+new Date(Math.max(S.sentTo,now)).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})+'.';
+}
+
+/* ---------- rendu ---------- */
+const IC={order:'<path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',payout:'<path d="M3 10l9-6 9 6"/><path d="M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/>',sub:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',review:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',ms:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'};
+const icon=k=>'<span class="ic '+(k==='payout'?'pay':k==='ms'?'ms':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+IC[k]+'</svg></span>';
+const hm=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+function row(e,isNew){
+  const right=e.k==='order'?eur.format(e.a)+'<small>'+hm(e.t)+'</small>':e.k==='payout'?'+'+eur.format(e.a)+'<small>'+hm(e.t)+'</small>':'<small>'+hm(e.t)+'</small>';
+  return'<li'+(isNew?' class="new"':'')+'>'+icon(e.k)+'<div><div class="t1">'+esc(e.ti)+'</div><div class="t2">'+esc(e.bo)+'</div></div><div class="amt">'+right+'</div></li>';
+}
+let shown={today:0,month:0};
+function countUp(el,from,to,fmt){const t0=performance.now(),D=900;const st=n=>{const p=Math.min(1,(n-t0)/D),v=from+(to-from)*(1-Math.pow(1-p,3));el.textContent=fmt(v);if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+function past(){const now=Date.now();let i=S.ev.length;while(i>0&&S.ev[i-1].t>now)i--;return S.ev.slice(0,i)}
+function render(fresh){
+  const c=S.cfg,now=Date.now(),P=past(),T=sod(now),Y=addDays(T,-1),M=mk(now);
+  $('shopName').textContent=c.shop;document.title=c.shop+' · ventes';
+  let td=0,tn=0,yd=0,ydAt=0,mo=0,mn=0;const hourNow=now-T;
+  for(const e of P){if(e.k!=='order')continue;if(e.t>=T){td+=e.a;tn++}else if(e.t>=Y){yd+=e.a;if(e.t-Y<=hourNow)ydAt+=e.a}if(mk(e.t)===M){mo+=e.a;mn++}}
+  countUp($('today'),shown.today,td,v=>eur.format(v));countUp($('kMonth'),shown.month,mo,v=>eur0.format(v));shown.today=td;shown.month=mo;
+  $('kCount').textContent=tn+' auj.';$('kAvg').textContent=mn?eur0.format(mo/mn):'–';
+  const pct=ydAt>0?Math.round((td/ydAt-1)*100):null;
+  $('delta').textContent=tn+' commande'+(tn>1?'s':'')+(pct!==null?' · '+(pct>=0?'+':'')+pct+' % vs hier à cette heure':'');
+  // objectif
+  const g=c.goal>0;$('goalBox').hidden=!g;
+  if(g){const p=mo/c.goal;$('goalBar').style.width=Math.min(100,p*100)+'%';$('realBar').style.width=Math.min(100,(c.real||0)/c.goal*100)+'%';
+    $('goalPct').textContent=Math.round(p*100)+' %';$('goalTxt').textContent=eur0.format(mo)+' sur '+eur0.format(c.goal);
+    $('realTxt').textContent=c.real>0?'Réel : '+eur0.format(c.real)+' ('+Math.round(c.real/c.goal*100)+' %)':'Réel : à renseigner'}
+  // flux
+  const recent=P.slice(-25).reverse(),fs=new Set((fresh||[]).map(e=>e.t));
+  $('feed').innerHTML=recent.length?recent.map(e=>row(e,fs.has(e.t))).join(''):'<li class="empty" style="display:block">Première vente imminente…</li>';
+  hist();draw();banners();
+}
+let filt='all';
+function hist(){
+  const P=past().filter(e=>filt==='all'||(filt==='other'?['sub','review','ms'].includes(e.k):e.k===filt)).slice(-400).reverse();
+  let html='',cur='',buf=[],sum=0;
+  const flush=()=>{if(cur)html+='<div class="day"><span>'+cur+'</span><span>'+(sum?eur.format(sum):'')+'</span></div><ul class="feed">'+buf.join('')+'</ul>'};
+  for(const e of P){const d=new Date(e.t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});if(d!==cur){flush();cur=d;buf=[];sum=0}buf.push(row(e));if(e.k==='order')sum+=e.a}
+  flush();$('hist').innerHTML=html||'<p class="empty">Rien pour l\'instant.</p>';
+}
+function draw(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const now=Date.now(),T=sod(now),[a,b]=win(now),P=past();
+  const series=day=>{const off=day-T;let acc=0,pts=[[a,0]];for(const e of P)if(e.k==='order'&&e.t>=day&&e.t<day+DAY){acc+=e.a;pts.push([e.t-off,acc])}return pts};
+  const td=series(T),yd=series(addDays(T,-1));
+  const mx=Math.max(1,...td.map(p=>p[1]),...yd.map(p=>p[1]))*1.12;
+  const X=t=>(t-a)/(b-a)*W,Yp=v=>H-8-(v/mx)*(H-30);
+  const path=(pts,end)=>{let d='M'+X(pts[0][0]).toFixed(1)+','+Yp(0).toFixed(1);let last=0;for(const[t,v]of pts){d+='H'+X(t).toFixed(1)+'V'+Yp(v).toFixed(1);last=v}return d+'H'+X(end).toFixed(1)};
+  const nowX=Math.min(now,b),ydEnd=b;
+  const dT=path(td,nowX);
+  let lab='';if(W>360){for(let h=Math.ceil(a/36e5)*36e5;h<=b;h+=36e5*3){const hh=new Date(h).getHours();if(X(h)<18||X(h)>W-18)continue;lab+='<text x="'+X(h).toFixed(1)+'" y="'+(H-0)+'" fill="rgba(255,255,255,.75)" font-size="11" text-anchor="middle">'+hh+'h</text>'}}
+  s.innerHTML='<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'+
+    '<path d="'+path(yd,ydEnd)+'" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.5" stroke-dasharray="4 4"/>'+
+    '<path d="'+dT+'V'+Yp(0)+'Z" fill="url(#gr)"/><path d="'+dT+'" fill="none" stroke="#fff" stroke-width="2.5"/>'+
+    '<circle cx="'+X(nowX).toFixed(1)+'" cy="'+Yp(td[td.length-1][1]).toFixed(1)+'" r="5" fill="#fff"/>'+
+    '<text x="'+(W-8)+'" y="14" fill="rgba(255,255,255,.8)" font-size="12" text-anchor="end">pointillés : hier</text>'+lab;
+}
+const ro=new ResizeObserver(draw);ro.observe($('fig'));
+function banners(){
+  let h='';const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(ios&&!standalone)h+='<div class="banner"><span>Pour les notifications sur iPhone : Partager puis « Sur l\'écran d\'accueil ».</span></div>';
+  else if('Notification' in window&&Notification.permission==='default')h+='<div class="banner"><span>Active les notifications pour être prévenu à chaque vente.</span><button class="btn" id="bPerm2">Activer</button></div>';
+  if(S.away&&S.away.n)h+='<div class="banner"><span>Pendant ton absence : '+S.away.n+' commande'+(S.away.n>1?'s':'')+', '+eur.format(S.away.a)+'.</span><button class="btn ghost" id="bAway">OK</button></div>';
+  $('banners').innerHTML=h;
+  const b2=$('bPerm2');if(b2)b2.onclick=askPerm;const ba=$('bAway');if(ba)ba.onclick=()=>{S.away=null;save();banners()};
+}
+
+/* ---------- réglages ---------- */
+function permNote(){$('permNote').textContent=!('Notification' in window)?'Ce navigateur ne gère pas les notifications. Sur iPhone, ajoute d\'abord l\'appli à l\'écran d\'accueil.':Notification.permission==='granted'?'Notifications activées : tu reçois chaque vente tant que l\'appli est ouverte ou en arrière-plan récent.':Notification.permission==='denied'?'Notifications bloquées : réactive-les dans les réglages du téléphone pour cette appli.':'';$('bPerm').hidden=('Notification' in window)&&Notification.permission==='granted'}
+async function askPerm(){unlock();if(!('Notification' in window)){permNote();return}try{await Notification.requestPermission()}catch(e){}permNote();banners();if(canNotify())sysNotify({ti:'Notifications activées',bo:'Tu seras prévenu à chaque nouvelle vente de '+S.cfg.shop+'.',t:Date.now()})}
+function fillForm(){
+  const c=S.cfg;$('iShop').value=c.shop;$('iInt').value=c.interval;$('iPmin').value=c.pmin;$('iPmax').value=c.pmax;$('iGoal').value=c.goal||'';$('iReal').value=c.real||'';
+  const opts=Array.from({length:25},(_,h)=>'<option value="'+h+'">'+h+' h</option>').join('');$('iH1').innerHTML=opts;$('iH2').innerHTML=opts;$('iH1').value=c.h1;$('iH2').value=c.h2;
+  $('tSub').checked=c.sub;$('tRev').checked=c.rev;$('tPay').checked=c.pay;$('tMs').checked=c.ms;$('tSnd').checked=c.sound;$('cNtfy').checked=S.ntfy;
+  catForm();est();ntfyUI();permNote();
+}
+function est(){const c=S.cfg,g=meanGap(Date.now(),totals()),per=activeMin()/g*0.87;
+  $('intTxt').textContent=c.goal>0?'(réglée par ton objectif)':'(une toutes les '+c.interval+' min en moyenne)';$('iInt').disabled=c.goal>0;
+  $('estTxt').textContent='≈ '+Math.round(per)+' commandes par jour, ≈ '+eur0.format(per*avgOrder())+' de CA par jour.'+(S.ntfy&&per>150?' Attention : au-delà d\'environ 200 notifications par jour, ntfy peut refuser la suite.':'')}
+function catForm(){$('cat').innerHTML=S.cfg.cat.map((p,i)=>'<div class="cat"><input aria-label="Nom du produit" data-i="'+i+'" data-k="n" value="'+esc(p.n)+'"><input aria-label="Prix" type="number" inputmode="decimal" data-i="'+i+'" data-k="p" value="'+p.p+'"><button class="btn x" data-del="'+i+'" aria-label="Supprimer">✕</button></div>').join('')}
+function ntfyUI(){$('ntfyBox').hidden=!S.ntfy;$('topic').textContent=S.topic||'';if(S.ntfy&&!$('syncNote').textContent&&S.sentTo>Date.now())$('syncNote').textContent='Programmé jusqu\'à '+new Date(S.sentTo).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'})+'.'}
+let rg=null;const later=()=>{clearTimeout(rg);rg=setTimeout(()=>{regenFuture();est()},500)};
+const num=(v,d)=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:d};
+$('iShop').oninput=e=>{S.cfg.shop=e.target.value.trim()||'Ma boutique';save();render()};
+$('iInt').oninput=e=>{S.cfg.interval=+e.target.value;est();later()};
+$('iH1').onchange=e=>{S.cfg.h1=+e.target.value;est();later()};$('iH2').onchange=e=>{S.cfg.h2=+e.target.value;est();later()};
+$('iPmin').onchange=e=>{S.cfg.pmin=Math.max(1,num(e.target.value,20));if(S.cfg.pmax<S.cfg.pmin)S.cfg.pmax=S.cfg.pmin;fillForm();later()};
+$('iPmax').onchange=e=>{S.cfg.pmax=Math.max(S.cfg.pmin,num(e.target.value,400));fillForm();later()};
+$('iGoal').onchange=e=>{S.cfg.goal=Math.max(0,num(e.target.value,0));est();later()};
+$('iReal').onchange=e=>{S.cfg.real=Math.max(0,num(e.target.value,0));save();render()};
+$('cat').oninput=e=>{const i=e.target.dataset.i;if(i===undefined)return;const p=S.cfg.cat[i];if(e.target.dataset.k==='n')p.n=e.target.value;else p.p=Math.max(1,num(e.target.value,p.p));est();later()};
+$('cat').onclick=e=>{const i=e.target.dataset.del;if(i===undefined)return;S.cfg.cat.splice(+i,1);catForm();est();later()};
+$('bAdd').onclick=()=>{S.cfg.cat.push({n:'Nouveau produit',p:49});catForm();est();later();const ins=$('cat').querySelectorAll('input[data-k=n]');ins[ins.length-1].select()};
+[['tSub','sub'],['tRev','rev'],['tPay','pay'],['tMs','ms']].forEach(([id,k])=>$(id).onchange=e=>{S.cfg[k]=e.target.checked;later()});
+$('tSnd').onchange=e=>{S.cfg.sound=e.target.checked;save();if(e.target.checked){unlock();chaching()}};
+$('bPerm').onclick=askPerm;
+$('bTest').onclick=()=>{unlock();// la vente test arrive après 3 s
+  const o=makeOrder(Date.now()+3000);S.ev.push(o);S.ev.sort((a,b)=>a.t-b.t);save();arm();$('permNote').textContent='Vente simulée dans 3 secondes…';setTimeout(permNote,4000)};
+$('cNtfy').onchange=e=>{S.ntfy=e.target.checked;if(S.ntfy&&!S.topic)S.topic=newTopic();if(S.ntfy)S.sentTo=Math.max(S.sentTo,Date.now());save();ntfyUI();est()};
+$('bCopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(S.topic).then(()=>{$('bCopy').textContent='Copié'},()=>{});setTimeout(()=>$('bCopy').textContent='Copier le sujet',1500)};
+$('bNewTopic').onclick=()=>confirmBox('Nouveau sujet ntfy ?','Les notifications déjà programmées sur l\'ancien sujet n\'arriveront plus sur le nouveau. Pense à t\'abonner au nouveau sujet dans ntfy.',()=>{S.topic=newTopic();S.sentTo=Date.now();save();ntfyUI();$('syncNote').textContent='Nouveau sujet créé. Abonne-toi puis programme.'});
+$('bSync').onclick=sync;
+$('bNtfyTest').onclick=async()=>{try{const r=await post({topic:S.topic,title:'Nouvelle commande ! '+eur.format(149),message:'Test de '+S.cfg.shop+' : si tu lis ceci, le mode écran verrouillé fonctionne.',tags:['moneybag'],priority:4});$('syncNote').textContent=r.ok?'Test envoyé. Il doit arriver sur ton téléphone dans quelques secondes.':'ntfy a refusé ('+r.status+').'}catch(x){$('syncNote').textContent='Impossible de joindre ntfy.sh (réseau).'}};
+$('bReset').onclick=()=>confirmBox('Tout remettre à zéro ?','L\'historique et les réglages seront effacés. Les notifications déjà programmées sur ntfy arriveront quand même : change de sujet pour les couper.',()=>{const t=S.topic;S=fresh();S.topic=t;S.paid={};S.genTo=sod(new Date(new Date().getFullYear(),new Date().getMonth(),1));ensure();S.fired=Date.now();save();shown={today:0,month:0};fillForm();render();arm()});
+function confirmBox(t,b,ok){$('mT').textContent=t;$('mB').textContent=b;$('modal').classList.add('on');$('mOk').onclick=()=>{$('modal').classList.remove('on');ok()};$('mNo').onclick=()=>$('modal').classList.remove('on')}
+$('chips').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filt=f;for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.f===f);hist()};
+
+/* ---------- navigation ---------- */
+function route(){const v=(location.hash.slice(1)||'accueil');const ok=['accueil','commandes','reglages'].includes(v)?v:'accueil';
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+ok));
+  document.querySelectorAll('nav a').forEach(a=>a.dataset.v===ok?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(ok==='accueil')draw();window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+document.addEventListener('pointerdown',unlock,{once:false,passive:true});
+
+/* ---------- démarrage ---------- */
+load();
+const wasBackfill=S.backfill;delete S.backfill;
+ensure();
+if(!wasBackfill){const now=Date.now(),miss=S.ev.filter(e=>e.k==='order'&&e.t>S.seen&&e.t<=now-90000);
+  if(miss.length)S.away={n:miss.length,a:miss.reduce((s,e)=>s+e.a,0)}}
+S.fired=Math.max(S.fired||0,Date.now()-90000);
+fillForm();render();route();arm();save();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const now=Date.now();const miss=S.ev.filter(e=>e.k==='order'&&e.t>S.seen&&e.t<=now-90000);if(miss.length)S.away={n:miss.length+(S.away?S.away.n:0),a:miss.reduce((s,e)=>s+e.a,0)+(S.away?S.away.a:0)};S.seen=now;ensure();render();arm();if(S.ntfy&&S.topic&&(!S.lastSync||now-S.lastSync>3*36e5))sync()}else{S.seen=Date.now();save()}});
+setInterval(()=>{const l=$('liveTxt');l.textContent='En direct · '+hm(Date.now())},15000);$('liveTxt').textContent='En direct · '+hm(Date.now());
+if(S.ntfy&&S.topic&&(!S.lastSync||Date.now()-S.lastSync>3*36e5))sync();
+}
+</script>
+</body>
+</html>
